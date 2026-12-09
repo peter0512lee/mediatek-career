@@ -13,6 +13,7 @@ PAGES = [
     ('packets-data-structures.html', '05', '封包與資料結構', '一筆 log，<br>在哪裡<em>分界</em>？', '分清記憶體、傳輸與讀取的邊界，再用陣列、佇列和 ring buffer 追一筆 log。', '2026-11-21'),
     ('binary-logging.html', '06', 'Binary Logging', '跟著一筆 log，<br>看懂<em>資料的旅程</em>。', '定義格式、解析 bytes、觀察 queue，再親手執行一個小型 logger。', '2026-11-08'),
     ('debugging.html', '07', 'Debugging 實作', '把問題縮小，<br>讓<em>證據</em>帶路。', '從重現、觀察到驗證，建立能應用在 Logging Service 的除錯方法。', '2026-11-08'),
+    ('voice-diagnostics.html', '08', '語音診斷自學', '從一通電話，<br>讀懂<em>語音紀錄</em>。', '從 Embedded C 與 FreeRTOS 開始，沿著 SIP 和無線事件分辨 VoLTE、VoNR 與 EPS Fallback，再用一通電話練習計算建話時延。', '2026-12-09'),
 ]
 
 def course_nav(current):

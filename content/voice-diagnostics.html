@@ -1,0 +1,92 @@
+<section id="study-path">
+  <div class="section-kicker">01 / STUDY PATH</div>
+  <h2>從軟體開發到語音診斷的自學順序</h2>
+  <ol class="timeline">
+    <li>
+      <h3>Embedded C · 看懂一筆 log 的記憶體由誰持有</h3>
+      <p>看 Quantum Leaps 第 1–15 集。第 3、7、8 集分別講指標、陣列與呼叫堆疊，第 13–15 集再追蹤處理器如何從 reset 走到 <code>main</code>。搭配 SEI CERT C 的 ARR30-C（陣列邊界）與 MEM30-C（釋放後存取），練習回答「函式返回後，誰還能讀這段資料？」</p>
+      <p><a href="https://state-machine.com/video-course/">Quantum Leaps 影片與逐字稿</a> · <a href="https://www.sei.cmu.edu/library/sei-cert-c-coding-standard-rules-for-developing-safe-reliable-and-secure-systems-2016-edition/">SEI CERT C 2016 版</a> · <a href="c-memory.html#practice">站內 copy 與 alias 練習</a></p>
+    </li>
+    <li>
+      <h3>FreeRTOS · 追蹤中斷如何把事件交給 task</h3>
+      <p>用《Mastering the FreeRTOS Real Time Kernel》V1.1.0 當作執行環境的公開案例。先讀前五章，重點是第 4 章的 task 狀態與第 5 章的 queue，再補讀第 7 章的中斷管理與 <code>FromISR</code> API。畫出 ISR 入列、task 取出的時序，在箭頭上標出 queue 複製的是資料本身還是指標。</p>
+      <p><a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/releases/download/V1.1.0/Mastering-the-FreeRTOS-Real-Time-Kernel.v1.1.0.pdf">FreeRTOS 官方書籍（PDF）</a> · <a href="rtos-advanced.html#isr-handoff">站內 ISR 交接練習</a></p>
+    </li>
+    <li>
+      <h3>Modem 語音 log · 把通話建立過程畫成時間線</h3>
+      <p>先看 MediaTek 白皮書的圖 1、2，找出手機使用的無線接取與核心網。再看圖 5，把 SIP 訊息和無線網路切換標在同一條線上。讀完應能解釋一通從 5G 發起的電話，最後為什麼可能由 LTE 承載。</p>
+      <p><a href="https://i.mediatek.com/hubfs/MediaTek-5G-Voice-Solutions-Whitepaper-PDF5GNRSWP-0821.pdf?hsLang=en">MediaTek《5G NR Voice Solutions and Deployment》（2021，PDF）</a> · <a href="#voice-paths">三種通話路徑</a></p>
+    </li>
+  </ol>
+</section>
+
+<section id="voice-paths">
+  <div class="section-kicker">02 / VOICE PATHS</div>
+  <h2>這通電話在哪個網路建立？</h2>
+  <p>VoLTE 和 VoNR 都透過 IMS（IP Multimedia Subsystem）提供語音服務。讀主叫端的紀錄時，先標出送出通話請求當下的接取網，再看接通時哪個系統承載語音。下表整理三條常見路徑，各列附 ShareTechnote 的流程圖解。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">路徑</th><th scope="col">通話建立期間</th><th scope="col">要找的證據</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://www.sharetechnote.com/html/Handbook_LTE_VoLTE.html">VoLTE</a></td><td>在 LTE 與 EPC 上建立 IMS 通話。</td><td>LTE 語音承載建立，SIP 呼叫獲得接受。</td></tr>
+      <tr><td><a href="https://www.sharetechnote.com/html/5G/5G_VoNR.html">VoNR</a></td><td>在 NR 與 5GC 上建立 IMS 通話。</td><td>5GS 建立語音用的 QoS flow，接通時仍在 NR。</td></tr>
+      <tr><td><a href="https://www.sharetechnote.com/html/5G/5G_EpsFallback.html">EPS Fallback（EPSFB）</a></td><td>從 5GS 發起呼叫，網路觸發回落，在 LTE 與 EPC 上接通。</td><td>將語音回落指示、切換或重新導向 EPS，以及 LTE 語音承載的紀錄串起來。</td></tr>
+    </tbody>
+  </table></div>
+  <p>只看到 NR 變成 LTE 時，仍需確認切換原因。先讀流程圖中的語音 QoS 請求，再沿著網路決定回落的分支往下走。<a href="#ref-fallback">3GPP 回落程序</a> · <a href="https://www.mohamedeladawi.com/dive-into-eps-fallback-5g-sa-voice-solution/">EPS Fallback 圖解與影片</a></p>
+</section>
+
+<section id="ims-sip">
+  <div class="section-kicker">03 / IMS AND SIP</div>
+  <h2>從 SIP 訊息分辨註冊、接通與結束</h2>
+  <p>手機透過 P-CSCF 接入 IMS，S-CSCF 參與註冊與會話控制。看架構圖時，先沿手機往 IMS 的方向追一個 SIP 請求，再反向追回應。<a href="https://www.sharetechnote.com/html/IMS_SIP_NetworkArchitecture.html">ShareTechnote 的 IMS 架構圖</a></p>
+  <ul>
+    <li><strong>註冊。</strong>找到 <code>REGISTER</code> 及其最終回應。若先收到 <code>401 Unauthorized</code>，繼續找帶認證資訊的 REGISTER 及其結果。</li>
+    <li><strong>建話。</strong>找到初始 <code>INVITE</code>。以 Call-ID 和 CSeq 的序號、方法配對回應，確認該 INVITE 收到 <code>200 OK</code>，再找 ACK。若要確認雙方有聲音，還需檢查媒體封包是否雙向流動。</li>
+    <li><strong>結束或掉話。</strong>已接通的對話若出現 <code>BYE</code>，記下發起端與時間，再對照無線連線和媒體何時中斷。正常掛斷也會送 BYE，單憑這一筆無法判定掉話原因。</li>
+  </ul>
+  <p class="caption">此處簡化為單一 SIP 對話。訊息語意可查 <a href="#ref-sip">RFC 3261</a>。</p>
+</section>
+
+<section id="mobility">
+  <div class="section-kicker">04 / RRC AND MOBILITY</div>
+  <h2>把駐網、切換與失去服務放回時間線</h2>
+  <p>NR 的 RRC_IDLE、RRC_INACTIVE、RRC_CONNECTED 描述無線連線狀態。手機在 IDLE 仍可駐留於小區，因此計算 5G SA 駐網時間時，要先說清楚觀察的是服務可用時間，還是 RRC 連線時間。<a href="#ref-rrc">3GPP RRC 狀態圖</a></p>
+  <ul>
+    <li><strong>5G SA 駐網時間。</strong>若定義為「可在 NR／5GC 取得一般服務」，從已確認進入該狀態算到離開，加總觀察窗內的區間。紀錄缺口另標為未知。</li>
+    <li><strong>Handover（交遞）。</strong>記下來源小區、目標小區、切換命令與完成時間。若只看到命令，結果先列為待確認。EPSFB 也可能採重新導向，兩種程序要分開計數。</li>
+    <li><strong>OOS（Out of Service）。</strong>配對失去服務與恢復服務的事件，換算中斷時長。若同時發生掉話，再比對 SIP 與無線事件的先後。</li>
+  </ul>
+  <p class="note"><strong>在診斷紀錄中辨認事件</strong>遇到 MDM、MTF 等名稱，先查該平台的文件。解讀數值 event ID 時，核對 build、事件字典版本與時間單位，再依字典列出的欄位辨認 SIP、交遞或服務狀態。</p>
+</section>
+
+<section id="kpi">
+  <div class="section-kicker">05 / KPI PRACTICE</div>
+  <h2>練習：這通電話花多久才收到接聽回應？</h2>
+  <p>以下是自訂教學時間線，採用主叫端的同一個時鐘。IMS 已完成註冊，所有 SIP 事件屬於同一通電話。試著判讀路徑，再計算「第一個 INVITE 送出至收到該 INVITE 的 200 OK」的間隔。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">時間（ms）</th><th scope="col">主叫端觀察到的事件</th></tr></thead>
+    <tbody>
+      <tr><td>1,000</td><td>在 NR／5GC 送出初始 INVITE。</td></tr>
+      <tr><td>1,160</td><td>收到帶語音回落指示的重新導向，前往 LTE。</td></tr>
+      <tr><td>1,900</td><td>已接入 EPS，LTE 語音承載建立。</td></tr>
+      <tr><td>2,300</td><td>收到該 INVITE 的 180 Ringing。</td></tr>
+      <tr><td>3,400</td><td>收到該 INVITE 的 200 OK，隨後送出 ACK。</td></tr>
+    </tbody>
+  </table></div>
+  <details><summary>核對通話路徑與兩個時間差</summary>
+    <p>這是 EPSFB。回落指示出現在通話建立期間，語音承載隨後建於 LTE。題目指定的間隔是 3,400 − 1,000 = <strong>2,400 ms</strong>，其中包含等候接聽的時間。如果問題改為「多久收到響鈴通知」，終點就是 180 Ringing，結果為 <strong>1,300 ms</strong>。</p>
+  </details>
+  <details><summary>把這題改成自動 KPI 計算，要怎麼處理重送與缺筆？</summary>
+    <p>在這個單一對話的練習中，用 Call-ID、CSeq 序號與 INVITE 方法配對，重送保留第一次送出的時間。只有起點的樣本標為缺少終點，報告有效筆數與缺筆數，平均時延只採起訖完整的樣本。若收到明確拒絕則另計建話失敗。</p>
+  </details>
+</section>
+
+<section id="resources">
+  <div class="section-kicker">06 / SPECIFICATIONS</div>
+  <h2>對照通話流程的三份規範</h2>
+  <div class="resources">
+    <a id="ref-fallback" href="https://www.etsi.org/deliver/etsi_ts/123500_123599/123502/16.15.00_60/ts_123502v161500p.pdf#page=293"><span>3GPP · RELEASE 16</span><h3>TS 23.502 · EPS Fallback ↗</h3><p>V16.15.0 §4.13.6.1，圖中可對照觸發回落、移往 EPS 與繼續建立語音承載的先後。</p></a>
+    <a id="ref-rrc" href="https://www.etsi.org/deliver/etsi_ts/138300_138399/138331/16.13.00_60/ts_138331v161300p.pdf#page=30"><span>3GPP · RELEASE 16</span><h3>TS 38.331 · NR RRC 狀態 ↗</h3><p>V16.13.0 §4.2.1，先看圖 4.2.1-1 的三種狀態，再看跨系統的移動程序。</p></a>
+    <a id="ref-sip" href="https://www.rfc-editor.org/rfc/rfc3261.html"><span>IETF · RFC 3261</span><h3>SIP 註冊與對話 ↗</h3><p>§10 講 REGISTER，§13 講初始 INVITE 和回應，§15 講會話終止。</p></a>
+  </div>
+</section>

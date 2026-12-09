@@ -15,6 +15,7 @@
 5. **[封包與資料結構](packets-data-structures.html)**：封裝分層、TCP／UDP 邊界、byte order、陣列／佇列／ring buffer，以及追一筆 log 的練習。
 6. **Binary Logging**（`binary-logging.html`）：教學格式 LG v1、互動 hex decoder、stream parsing、ring buffer、版本與時間。
 7. **Debugging 實作**（`debugging.html`）：證據與假設、排查矩陣、LLDB、sanitizers、錯誤注入與分析案例。
+8. **[語音診斷自學](voice-diagnostics.html)**：Embedded C 與 FreeRTOS 自學順序、VoLTE／VoNR／EPSFB 路徑、SIP 與 RRC 事件，以及用教學時間線計算建話時延。
 
 每篇附公開來源、查核日期、實作與自我檢查。進度儲存在瀏覽器 localStorage，各章獨立。純靜態頁面，不傳送練習輸入。
 
@@ -44,8 +45,8 @@ python3 -m http.server 8000
 瀏覽 http://localhost:8000 。也可直接開啟 `index.html`；file URL 的進度儲存行為依瀏覽器而異。
 
 - `content/modem.html`：第一篇原始頁面；build 會換成共用章節導覽。
-- `content/c-memory.html`、`content/embedded-systems.html`、`content/rtos-advanced.html`、`content/packets-data-structures.html`、`content/binary-logging.html`、`content/debugging.html`：各章正文。
-- `tools/build_site.py`：共用頁面模板與路徑；輸出七個根目錄 HTML。
+- 其餘章節的正文放在 `content/` 下，檔名與根目錄對應的 HTML 相同。
+- `tools/build_site.py`：共用頁面模板與路徑；輸出八個根目錄 HTML。
 - `assets/style.css`、`assets/app.js`、`assets/labs.js`：版面、進度、搜尋與互動練習。
 - `examples/`：C 與 Python 練習、黑箱測試；網站也提供下載。
 
@@ -79,4 +80,4 @@ Memory 練習另編譯 `examples/memory_demo.c`。Sanitizer 支援依平台而�
 
 在 Settings → Pages 將 Source 設為 **GitHub Actions**。Push 至 `main` 會先驗證網站與 C 範例並上傳網站產物，再由獨立的工作部署到 Pages；PR 只驗證。Workflow 也可手動執行。
 
-僅七個根目錄 HTML、`assets/` 與 `examples/` 會發布；不打包 `.git`、build 產物或整個 repo。所有內部路徑為相對路徑，支援 repository Pages 子路徑。
+僅八個根目錄 HTML、`assets/` 與 `examples/` 會發布；不打包 `.git`、build 產物或整個 repo。所有內部路徑為相對路徑，支援 repository Pages 子路徑。
