@@ -1,5 +1,27 @@
+<section id="freertos-queue">
+  <div class="section-kicker">01 / FREERTOS QUEUES</div>
+  <h2>FreeRTOS：一筆事件如何從中斷送到記錄 task？</h2>
+  <p>沿用 <a href="embedded-systems.html#embedded-c">Embedded C 練習</a>裡的 <code>struct log_event</code>，每筆只有序號與旗標。現在由中斷服務常式（ISR）取得這兩個值，交給另一個 task 輸出。兩者執行時間不同，中間的 queue 決定 logger 最後能看到哪些事件。</p>
+  <h3>在開始收資料前，先準備什麼？</h3>
+  <p>《Mastering the FreeRTOS Real Time Kernel》V1.1.0 第 1、2 章介紹 task 分工，以及如何為處理器與編譯器選擇 port。專案用 <code>FreeRTOSConfig.h</code> 設定核心。這裡假設單核心、可搶占排程，只有一個接收中斷與一個讀取 queue 的 logger。<a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch01.md">第 1 章 · 多工</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch02.md">第 2 章 · Port 與組態</a></p>
+  <p>第 3 章談物件的記憶體從哪裡來。使用動態配置時，<code>xQueueCreate(2, sizeof(struct log_event))</code> 建立能裝兩筆完整事件的 queue；建立成功才啟用會使用它的 IRQ。若回傳 <code>NULL</code>，初始化需處理失敗。使用靜態配置時，由應用程式提供 queue 控制結構與可容納兩筆的儲存空間，兩者都要在 queue 使用期間保持有效。<a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch03.md">第 3 章 · 靜態與動態配置</a></p>
+  <h3>一筆事件的三個時刻</h3>
+  <ol class="timeline">
+    <li><h3>等待 · queue 為空</h3><p>Logger 呼叫 <code>xQueueReceive(queue, &amp;event, wait_ticks)</code>。如果允許等待而 queue 為空，task 進入 Blocked，等候期間 CPU 可執行其他工作。若等到逾時，這次沒有收到事件，應先檢查回傳值再使用 <code>event</code>。<a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch04.md">第 4 章 · Task 狀態與排程</a></p></li>
+    <li><h3>入列 · ISR 保存當下的值</h3><p>在允許呼叫核心 API 的 IRQ 中，以 <code>xQueueSendFromISR(queue, &amp;sample, &amp;woken)</code> 入列。queue 依建立時設定的大小複製 <code>sample</code>。成功後即使 ISR 返回，queue 中仍保有序號和旗標。若 item 型別改為指標，queue 複製的便是位址，接收端需另外約定何時可重用它指向的資料。<a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch05.md">第 5 章 · Queue 複製與等待</a></p></li>
+    <li><h3>取出 · Ready 的 logger 取得 CPU</h3><p>第一筆事件可讓正在等待的 logger 轉為 Ready。ISR 進入時將 <code>BaseType_t woken</code> 初始化為 <code>pdFALSE</code>。若入列喚醒了比被中斷 task 優先權更高的 task，API 會設為 <code>pdTRUE</code>，ISR 按該 port 的規則在退出時請求切換。Logger 實際執行並成功取出資料後，才會多出一格可用空間。<a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/V1.1.0/ch07.md">第 7 章 · 中斷與延後處理</a></p></li>
+  </ol>
+  <h3>練習：logger 醒來了，為什麼仍少一筆？</h3>
+  <p>假設 queue 起初為空，logger 已在等。一次 ISR 連續嘗試把序號 4660、4661、4662 加到隊尾。這次 ISR 結束前，logger 都沒有執行。規則是滿載就捨棄新事件，並增加一次丟棄計數。試著寫下三次入列的回傳值。</p>
+  <details><summary>核對入列結果與 logger 讀到的順序</summary>
+    <p>前兩次回傳 <code>pdPASS</code>，第三次回傳 <code>errQUEUE_FULL</code>。第一筆讓 logger 成為 Ready 時，它仍未取走資料，所以第二筆就填滿了 queue。ISR 無法等待空位。Logger 隨後依序取出 4660、4661，丟棄計數增加 1。</p>
+  </details>
+  <details><summary>若紀錄只剩 4660 和 4661，要看什麼才能定位？</summary>
+    <p>在 producer 記下入列成功數與 queue-full 次數，在 logger 記下成功取出數。這個例子完全排空後應得到 2、1、2。若三筆都成功入列且取出，就要接著檢查編碼、輸出或顯示階段。同步讀寫計數器的方式依目標平台決定。</p>
+  </details>
+</section>
 <section id="scheduling">
-  <div class="section-kicker">01 / SCHEDULE WHAT IS READY</div>
+  <div class="section-kicker">02 / SCHEDULE WHAT IS READY</div>
   <h2>Ready 不等於已開始執行。</h2>
   <p>接續<a href="embedded-systems.html#execution">嵌入式系統的 ISR、DMA 與 task 入門</a>。假設一個單核心系統：RX ISR 記錄事件，RX task 擷取資料，控制 task 產生結果，背景 logger 才負責輸出。對每個 job 分開記錄 <strong>release</strong>（本次工作可開始）、<strong>first run</strong> 和 <strong>finish</strong>。等 CPU、等鎖與真正使用 CPU 是三回事；如果工作在 release 前還卡在 DMA 或中斷遮罩，端到端期限也要算上那段時間。</p>
   <p>FreeRTOS 啟用搶占時，單核心 scheduler 選最高優先權的可執行 task；同優先權是否按 tick 輪轉，看 <code>configUSE_TIME_SLICING</code>。高優先權 task 若在空迴圈等待事件，仍可能讓低優先權 task 沒機會跑；用可阻塞的等待介面，並定義 timeout 行為。<a href="#ref-freertos">[F]</a></p>
@@ -7,7 +29,7 @@
   <div class="note"><strong>不要照搬 priority 數字。</strong>FreeRTOS task 的數字越大，優先權越高；Cortex-M NVIC 的數字越小，中斷優先級越高；Zephyr thread 的數字越小，優先權越高，負值是 cooperative 優先權。Zephyr 3.7.0 的 <code>CONFIG_SCHED_DEADLINE</code> 只在靜態優先權相同時比較 deadline，不會把整個 scheduler 變成全域 EDF。<a href="#ref-freertos">[F]</a> <a href="#ref-irq">[I]</a> <a href="#ref-zephyr-sched">[Z]</a></div>
 </section>
 <section id="priority-inversion">
-  <div class="section-kicker">02 / RESOURCE CONTENTION</div>
+  <div class="section-kicker">03 / RESOURCE CONTENTION</div>
   <h2>低優先權的持鎖者，可以卡住高優先權工作。</h2>
   <ol>
     <li>低優先權 L 拿到共享裝置的鎖；高優先權 H 隨後需要同一把鎖，因此阻塞。</li>
@@ -18,7 +40,7 @@
   <p>先縮短 critical section，把可移出的 I/O 和等待拿掉；必須拿多把鎖時，建立全域 lock order。繼承無法消除 deadlock，不能讓已被 I/O 阻塞的持鎖者立即執行，也不會自動給出可拿去做時序分析的 blocking 上界。</p>
 </section>
 <section id="isr-handoff">
-  <div class="section-kicker">03 / ISR TO THREAD HANDOFF</div>
+  <div class="section-kicker">04 / ISR TO THREAD HANDOFF</div>
   <h2>先定義事件能不能合併，再選通知方式。</h2>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">需求</th><th scope="col">可用的方式</th><th scope="col">一定要定義的邊界</th></tr></thead>
@@ -33,7 +55,7 @@
   <p>決定 queue 傳的是值還是 pointer。若成功入列就轉移 DMA buffer ownership，producer 不再重用；若入列失敗，ownership 沒有改變。Consumer 要在讀取結束後歸還 buffer，不能只靠 <code>volatile</code> 或通知送出來推論 DMA 資料已安全可讀。<a href="c-memory.html#lifetime">複習生命週期</a>。</p>
 </section>
 <section id="response-time">
-  <div class="section-kicker">04 / RESPONSE-TIME ANALYSIS</div>
+  <div class="section-kicker">05 / RESPONSE-TIME ANALYSIS</div>
   <h2>用最壞反應時間檢查 deadline。</h2>
   <p>本例限定單核心、固定優先權且可搶占、沒有 release jitter、沒有額外自我暫停，且每個 task 的相對期限 <var>D</var> 不大於最小到達間隔 <var>T</var>。假設已有保守的執行時間上界 <var>C</var> 與資源阻塞上界 <var>B</var>。以下模型不計額外 ISR、context switch、cache 或 DMA 影響；不要套用到 SMP、尚未建模的等待或任意期限。<a href="#ref-rta">[R]</a></p>
   <p>令 <var>R</var> 初值為 <var>C</var><sub>i</sub> + <var>B</var><sub>i</sub>，反覆更新。每個較高優先權的 task <var>j</var> 在長度 <var>R</var> 的窗內可占用 CPU 多次：</p>
@@ -41,7 +63,7 @@
   <p>若收斂且 <var>R</var> ≤ <var>D</var>，模型支持這個 task 能滿足期限；若迭代值先超過期限，就無法用這些參數證明滿足期限。若 <var>C</var>、<var>B</var> 是保守上界，超過不必然代表實際會逾期。CPU 平均使用率或一次量到的最快時間，不能取代這個檢查。</p>
 </section>
 <section id="lab">
-  <div class="section-kicker">05 / REPRODUCIBLE LAB</div>
+  <div class="section-kicker">06 / REPRODUCIBLE LAB</div>
   <h2>不用板子：算出控制 task 的阻塞預算。</h2>
   <p>時間一律用 µs；控制 task 的確切 blocking 上界先視為輸入，由更低優先權的共享資源工作造成。這個練習只回答控制 task 的期限是否有保證，不替整套系統定案。</p>
   <div class="table-wrap"><table>
@@ -59,7 +81,7 @@ python3 examples/rtos_response_time.py 600</code></pre>
   <details><summary>阻塞上界最多可以是多少？</summary><p>把 B 改為 550，會收斂於 1,800 µs，恰好達到期限；551 就超過。B = 600 時，第一次超過期限的迭代值為 1,850 µs。超過後程式停止更新，不把尚未收斂的數字標成完成時間。</p></details>
 </section>
 <section id="tracing">
-  <div class="section-kicker">06 / TRACE THE TARGET</div>
+  <div class="section-kicker">07 / TRACE THE TARGET</div>
   <h2>用 trace 拆出等待、阻塞與執行。</h2>
   <ul>
     <li><strong>對齊事件：</strong>用同一個單調時鐘記錄 ISR 進出、事件入列、task Ready／切入／切出、鎖等待／釋放與工作完成。帶上序號、task ID 和 queue 溢位計數；多核心另記 core ID，確認各核心時基是否能直接比較。</li>
@@ -69,7 +91,7 @@ python3 examples/rtos_response_time.py 600</code></pre>
   <p>Zephyr 3.7.0 的 tracing 指南示範從 kernel hooks 選格式與傳輸。先用低成本的事件記錄重現高負載，並估計 instrumentation overhead；真機觀測到的最大值仍不等於已證明的 WCET。<a href="#ref-zephyr-trace">[T]</a> 下一章<a href="packets-data-structures.html">封包與資料結構</a>先分清紀錄與傳輸邊界，再練習用佇列交接資料。</p>
 </section>
 <section id="resources">
-  <div class="section-kicker">07 / PUBLIC LEARNING PATH</div>
+  <div class="section-kicker">08 / PUBLIC LEARNING PATH</div>
   <h2>進階讀法：先找契約，再做時序分析。</h2>
   <div class="resources">
     <a id="ref-freertos" href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/main/toc.md"><span>F · FREERTOS KERNEL BOOK</span><h3>Mastering the FreeRTOS Real Time Kernel ↗</h3><p>按第 4、5、7、8、10 章讀排程、queue、ISR、共享資源與 task notifications。線上書會更新；本章 API 以 FreeRTOS Kernel V11.2.0 為例。</p></a>

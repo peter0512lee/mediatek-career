@@ -5,12 +5,12 @@
     <li>
       <h3>Embedded C · 看懂一筆 log 的記憶體由誰持有</h3>
       <p>看 Quantum Leaps 第 1–15 集。第 3、7、8 集分別講指標、陣列與呼叫堆疊，第 13–15 集再追蹤處理器如何從 reset 走到 <code>main</code>。搭配 SEI CERT C 的 ARR30-C（陣列邊界）與 MEM30-C（釋放後存取），練習回答「函式返回後，誰還能讀這段資料？」</p>
-      <p><a href="https://state-machine.com/video-course/">Quantum Leaps 影片與逐字稿</a> · <a href="https://www.sei.cmu.edu/library/sei-cert-c-coding-standard-rules-for-developing-safe-reliable-and-secure-systems-2016-edition/">SEI CERT C 2016 版</a> · <a href="c-memory.html#practice">站內 copy 與 alias 練習</a></p>
+      <p><a href="embedded-systems.html#embedded-c">站內教材與 C 練習：緩衝區改寫後，哪個值會留下來？</a> · <a href="https://state-machine.com/video-course/">Quantum Leaps 影片與逐字稿</a> · <a href="https://www.sei.cmu.edu/library/sei-cert-c-coding-standard-rules-for-developing-safe-reliable-and-secure-systems-2016-edition/">SEI CERT C 2016 版</a> · <a href="c-memory.html#practice">copy 與 alias 練習</a></p>
     </li>
     <li>
       <h3>FreeRTOS · 追蹤中斷如何把事件交給 task</h3>
       <p>用《Mastering the FreeRTOS Real Time Kernel》V1.1.0 當作執行環境的公開案例。先讀前五章，重點是第 4 章的 task 狀態與第 5 章的 queue，再補讀第 7 章的中斷管理與 <code>FromISR</code> API。畫出 ISR 入列、task 取出的時序，在箭頭上標出 queue 複製的是資料本身還是指標。</p>
-      <p><a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/releases/download/V1.1.0/Mastering-the-FreeRTOS-Real-Time-Kernel.v1.1.0.pdf">FreeRTOS 官方書籍（PDF）</a> · <a href="rtos-advanced.html#isr-handoff">站內 ISR 交接練習</a></p>
+      <p><a href="rtos-advanced.html#freertos-queue">站內教材與推演：用兩格 queue 接收三筆事件</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/releases/download/V1.1.0/Mastering-the-FreeRTOS-Real-Time-Kernel.v1.1.0.pdf">FreeRTOS 官方書籍（PDF）</a> · <a href="rtos-advanced.html#isr-handoff">ISR 交接方式比較</a></p>
     </li>
     <li>
       <h3>Modem 語音 log · 把通話建立過程畫成時間線</h3>

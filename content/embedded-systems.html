@@ -13,8 +13,47 @@
   </table></div>
   <p class="caption">讀手冊的順序：核心行為查 Arm，暫存器查晶片原廠，接線查板級文件。<a href="#ref-arm">[ARM]</a> <a href="#ref-ti">[TI]</a></p>
 </section>
+<section id="embedded-c">
+  <div class="section-kicker">02 / EMBEDDED C</div>
+  <h2>Embedded C：接收緩衝區改寫後，哪個值會留下來？</h2>
+  <p>假設接收端會重用同一塊 RAM。第一筆資料到達時，程式記下一個指標，也把事件欄位複製到另一個物件。等 logger 有空輸出，兩者可能讀出不同的值。Quantum Leaps 的前 15 集可以沿著這個問題讀。<a href="https://state-machine.com/video-course/">課程目錄與逐字稿</a></p>
+  <ol class="timeline">
+    <li><h3>第 1–7 集 · 數值、位址與位元</h3>
+      <p>先用除錯器單步看計數與分支，再看 GPIO 的讀寫。<code>p + 1</code> 前進一個所指型別的元素，<code>*p</code> 讀取該位置的值。課程用 <code>volatile</code> 表達對硬體暫存器的存取，用遮罩選取 LED 對應的位元。讀 log 時也可以用遮罩檢查旗標，但先依格式找出正確的 byte。<a href="https://state-machine.com/course/lesson-05.txt">第 5 集 · volatile</a> · <a href="https://www.state-machine.com/course/lesson-07.txt">第 7 集 · 指標運算</a></p></li>
+    <li><h3>第 8–12 集 · 函式返回後，誰還能讀資料？</h3>
+      <p>沿著呼叫堆疊看區域物件的生命週期。若把自動儲存期的區域陣列位址交給稍後才執行的 logger，函式返回時陣列的生命週期就已結束，此後透過該位址取值會產生未定義行為。接著用固定寬度整數與結構保存欄位。解析外部 bytes 時要依格式組合數值，編譯器可為了對齊在結構成員間插入 padding。<a href="https://www.state-machine.com/course/lesson-10.txt">第 10 集 · 指標與堆疊</a> · <a href="https://www.state-machine.com/course/lesson-11.txt">第 11 集 · 整數與位元組序</a> · <a href="https://www.state-machine.com/course/lesson-12.txt">第 12 集 · 結構</a></p></li>
+    <li><h3>第 13–15 集 · 從 reset 追到第一筆 log</h3>
+      <p>在課程的 Cortex-M 範例中，處理器從向量表取得初始堆疊指標與 reset handler。啟動碼與 C runtime 準備好資料後才進入 <code>main</code>。若第一個中斷總是落入預設 handler，可先查向量表中的入口，再用 linker map 核對實際連入的函式。<a href="https://www.state-machine.com/course/lesson-13.txt">第 13 集 · 啟動與 map</a> · <a href="https://www.state-machine.com/course/lesson-15.txt">第 15 集 · 向量表</a></p></li>
+  </ol>
+  <h3>練習：先預測最後一行印出什麼</h3>
+  <p>下面三個 bytes 是自訂教學資料。第一個 byte 的 bit 2 代表溢位，後兩個 bytes 是低位在前的序號。程式把兩個欄位存入 <code>saved</code>，接著模擬接收端把第一個 byte 清為零。</p>
+  <pre><code>#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+
+struct log_event {
+    uint16_t sequence;
+    uint8_t flags;
+};
+
+int main(void) {
+    uint8_t rx[] = {0x04, 0x34, 0x12};
+    const uint8_t *view = rx;
+    struct log_event saved = {
+        .sequence = (uint16_t)(((uint32_t)rx[2] &lt;&lt; 8) | rx[1]),
+        .flags = rx[0]
+    };
+    rx[0] = 0;
+    printf("seq=%u saved=%d view=%d\n", (unsigned)saved.sequence,
+           (saved.flags &amp; 0x04u) != 0, (view[0] &amp; 0x04u) != 0);
+    return 0;
+}</code></pre>
+  <details><summary>看輸出，並解釋為什麼兩個溢位旗標不同</summary>
+    <p><code>seq=4660 saved=1 view=0</code>。高位 0x12 和低位 0x34 組成 0x1234，也就是 4660。<code>saved.flags</code> 保留複製當下的 0x04，而 <code>view[0]</code> 讀的是改寫後的 <code>rx[0]</code>。<code>const</code> 只限制透過這個指標寫入，接收端仍可修改原陣列。</p>
+  </details>
+  <p>可把程式存為 <code>snapshot.c</code>，用 <code>clang -std=c11 snapshot.c -o snapshot</code> 編譯，再執行 <code>./snapshot</code>。這裡長度已由陣列初值確定；處理外部輸入時，要先確認已有三個 bytes 才能讀取第三個。下一步把同一個事件交給 <a href="rtos-advanced.html#freertos-queue">FreeRTOS 的記錄 task</a>。</p>
+</section>
 <section id="boot-memory">
-  <div class="section-kicker">02 / BOOT &amp; MEMORY</div>
+  <div class="section-kicker">03 / BOOT &amp; MEMORY</div>
   <h2>程式在進入 main 前就開始工作了。</h2>
   <p>典型的 Cortex-M 開機流程：從 vector table 取得初始 stack pointer 與 reset handler，執行啟動碼和 C runtime 初始化，才進入 <code>main</code>。開機可能先經過 boot ROM 或 bootloader；實際初始化順序應看該平台的 startup code。<a href="#ref-startup">[START]</a></p>
   <div class="table-wrap"><table>
@@ -28,7 +67,7 @@
   <p>Linker script 決定配置；map file 用來檢查實際位址與大小。別只加總上表：stack、heap、RTOS task stacks 與 DMA buffers 也可能占用 RAM。先用前一章的<a href="c-memory.html#lifetime">資料生命週期</a>判斷誰能讀寫，再用 map file 查資料放在哪裡。</p>
 </section>
 <section id="peripherals">
-  <div class="section-kicker">03 / PERIPHERALS &amp; MMIO</div>
+  <div class="section-kicker">04 / PERIPHERALS &amp; MMIO</div>
   <h2>讀寫暫存器，可能直接改變硬體狀態。</h2>
   <p>Memory-mapped I/O（MMIO）把周邊暫存器映射到 CPU 可存取的位址。先看原廠手冊的 register width、reset value 和存取型態。例如有些旗標是 write-one-to-clear（W1C）：寫入 1 才清除指定 bit；用一般 <code>reg |= mask</code> 做 read-modify-write，可能把其他已是 1 的旗標也清掉。使用平台的暫存器定義與存取介面；<code>volatile</code> 並不能取代同步或平台要求的順序控制。<a href="#ref-arm">[ARM]</a> <a href="#ref-ti">[TI]</a></p>
   <div class="table-wrap"><table>
@@ -42,7 +81,7 @@
   </table></div>
 </section>
 <section id="execution">
-  <div class="section-kicker">04 / EXECUTION CONTEXT</div>
+  <div class="section-kicker">05 / EXECUTION CONTEXT</div>
   <h2>Polling、ISR 與 DMA 不是三種互斥的架構。</h2>
   <ul>
     <li><strong>Polling</strong>：程式定期讀狀態。若主迴圈常被其他工作卡住，實際檢查間隔會變長；短暫且未鎖存的訊號可能被漏掉。</li>
@@ -53,7 +92,7 @@
   <div class="note"><strong>即時不等於跑得快。</strong>若要求事件發生後 2 ms 內一定處理完，就要說明可接受的最大延遲與適用負載；平均 0.3 ms 或改用 RTOS 都不能證明滿足期限。</div>
 </section>
 <section id="practice">
-  <div class="section-kicker">05 / TRACE A DEADLINE</div>
+  <div class="section-kicker">06 / TRACE A DEADLINE</div>
   <h2>不用板子：找出哪一筆事件逾期。</h2>
   <p>假設一個 timer 每 10 ms 觸發取樣。要求是從 timer 事件到 task 完成處理最多 2 ms，UART 將 log 送給主機則不算在內。下表時間都來自同一個單調計數器，且這段期間沒有回繞。</p>
   <div class="table-wrap"><table>
@@ -70,7 +109,7 @@
   <p class="caption">這是合成資料，不是在驗證真實硬體最壞延遲。接著用 <a href="rtos-advanced.html#response-time">RTOS 進階的反應時間分析</a>，分別估算阻塞與搶占對期限的影響。</p>
 </section>
 <section id="simulator">
-  <div class="section-kicker">06 / FIRST RTOS BUILD</div>
+  <div class="section-kicker">07 / FIRST RTOS BUILD</div>
   <h2>延伸實作：在 Linux 跑 Zephyr。</h2>
   <p>不需要開發板。依 <a href="https://docs.zephyrproject.org/3.7.0/develop/getting_started/index.html">Zephyr 3.7.0 官方環境指南</a>準備 Linux 工具鏈、<code>west</code> 與 workspace；初始化 workspace 時在指南的 <code>west init</code> 指令加上 <code>--mr v3.7.0</code> 選定版本。進到 Zephyr 原始碼目錄，於 x86-64 Linux 執行：</p>
   <pre><code>west build -b native_sim/native/64 -d build-native-sim samples/hello_world
@@ -78,7 +117,7 @@
   <p>成功時 console 會出現 <code>Hello World!</code> 和目標名稱；即使檔名是 <code>.exe</code>，它仍是 Linux 執行檔。Kernel 進入 idle 後用 <kbd>Ctrl+C</kbd> 停止。這個 target 用來驗證建置與軟體行為，不模擬指定 MCU，也不能用來證明真實中斷延遲、UART 電氣特性或 DMA 正確性。<a href="#ref-zephyr">[Z]</a></p>
 </section>
 <section id="resources">
-  <div class="section-kicker">07 / PUBLIC LEARNING PATH</div>
+  <div class="section-kicker">08 / PUBLIC LEARNING PATH</div>
   <h2>公開教材：先學觀念，再對照規格。</h2>
   <div class="resources">
     <a id="ref-ut" href="https://embedded.ece.utexas.edu/"><span>UT · UNIVERSITY OF TEXAS AT AUSTIN</span><h3>Introduction to Embedded Systems ↗</h3><p>2022 教材。先讀第 1、3 章的系統與 GPIO，再讀第 5、6、9 章的狀態機、中斷與串列通訊；課程使用 TM4C123。</p></a>
